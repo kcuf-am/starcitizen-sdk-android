@@ -24,7 +24,7 @@ function isNewerVersion(latestTag: string, current: string): boolean {
 export async function checkForUpdates(notify: (msg: string) => void): Promise<void> {
   notify("Checking GitHub releases...");
   const res = await fetch(
-    `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`,
+    `https://api.github.com/repos/kcuf-am/starcitizen-sdk-android/releases/latest`,
     { headers: { Accept: "application/vnd.github+json" } }
   );
   if (!res.ok) {
