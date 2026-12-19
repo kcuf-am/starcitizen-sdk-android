@@ -1,10 +1,9 @@
 name: Build Android Telemetry Viewer
 
 on:
-  workflow_dispatch: # Lets you trigger it manually from the Actions tab
+  workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    branches: [ main, master ]
 
 jobs:
   build-android:
@@ -26,11 +25,18 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK & NDK
+      - name: Configure Preinstalled Android SDK & Licenses (No sdkmanager)
+        working-directory: .
         run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> $GITHUB_ENV
-          echo "NDK_HOME=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)" >> $GITHUB_ENV
-          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          SDK_DIR="/usr/local/lib/android/sdk"
+          NDK_DIR=$(ls -d "$SDK_DIR/ndk/"* | sort -V | tail -n 1)
+          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
+          echo "NDK_HOME=$NDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> $GITHUB_ENV
+          sudo mkdir -p "$SDK_DIR/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" | sudo tee "$SDK_DIR/licenses/android-sdk-license" > /dev/null
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" | sudo tee "$SDK_DIR/licenses/android-sdk-preview-license" > /dev/null
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -42,15 +48,10 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
-      - name: Rust cache
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: tools/telemetry-viewer/src-tauri
-
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Initialize Android project (if missing)
+      - name: Initialize Android project
         run: |
           if [ ! -d "src-tauri/gen/android" ]; then
             npx tauri android init --ci
