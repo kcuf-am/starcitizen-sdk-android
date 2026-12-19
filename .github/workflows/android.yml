@@ -56,7 +56,11 @@ jobs:
           if [ ! -d "src-tauri/gen/android" ]; then
             npx --yes @tauri-apps/cli@latest android init --ci
           fi
-
+          MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
+            sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST"
+          fi
+          
       - name: Build Android APK
         run: npx --yes @tauri-apps/cli@latest android build --apk --target aarch64
 
