@@ -54,34 +54,54 @@ jobs:
           npm install --no-save @tauri-apps/cli@latest
           npm pkg set scripts.tauri="tauri"
 
-      - name: Initialize Android project
+      - name: Initialize Android project & configure LAN + insets
         run: |
           if [ ! -d "src-tauri/gen/android" ]; then
             npx tauri android init --ci
           fi
+
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           GRADLE_APP="src-tauri/gen/android/app/build.gradle.kts"
 
-          # Ensure INTERNET and ACCESS_NETWORK_STATE permissions exist
           if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
             sed -i 's|<application |<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <application |' "$MANIFEST"
           fi
 
-          # Force cleartext traffic enabled in Manifest and Gradle placeholders
           sed -i 's/android:usesCleartextTraffic="\${usesCleartextTraffic}"/android:usesCleartextTraffic="true"/g' "$MANIFEST"
           if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
             sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST"
           fi
           sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$GRADLE_APP" || true
 
-          # Force targetSdk = 35 so Android grants implicit LAN access without a runtime popup
           sed -i 's/targetSdk = [0-9]\+/targetSdk = 35/g' "$GRADLE_APP"
           sed -i 's/targetSdkVersion([0-9]\+)/targetSdkVersion(35)/g' "$GRADLE_APP"
 
-          echo "=== Verified AndroidManifest.xml ==="
-          cat "$MANIFEST"
-          echo "=== Verified app/build.gradle.kts ==="
-          cat "$GRADLE_APP"
+          MAIN_KT=$(find src-tauri/gen/android/app/src/main -name "MainActivity.kt" | head -n 1)
+          if [ -n "$MAIN_KT" ] && ! grep -q "WindowInsetsCompat" "$MAIN_KT"; then
+            PKG_LINE=$(grep -m1 '^package ' "$MAIN_KT" || true)
+            cat << EOF > "$MAIN_KT"
+${PKG_LINE:-package com.cig.telemetryviewer}
+
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+
+class MainActivity : TauriActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
+    super.onCreate(savedInstanceState)
+    val root = findViewById<android.view.View>(android.R.id.content)
+    ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+      v.updatePadding(top = bars.top, bottom = bars.bottom)
+      insets
+    }
+  }
+}
+EOF
+          fi
 
       - name: Generate Tauri & Android icons from icon.ico
         run: |
