@@ -48,13 +48,16 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
-      - name: Install frontend dependencies
-        run: npm ci
+      - name: Install frontend dependencies & Tauri CLI
+        run: |
+          npm ci
+          npm install --no-save @tauri-apps/cli@latest
+          npm pkg set scripts.tauri="tauri"
 
       - name: Initialize Android project
         run: |
           if [ ! -d "src-tauri/gen/android" ]; then
-            npx --yes @tauri-apps/cli@latest android init --ci
+            npx tauri android init --ci
           fi
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
           if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
@@ -64,10 +67,10 @@ jobs:
       - name: Generate Tauri & Android icons from icon.ico
         run: |
           python3 -c 'from PIL import Image; Image.open("../../assets/telemetry-viewer/icon.ico").convert("RGBA").resize((512, 512)).save("/tmp/app-icon.png", "PNG")'
-          npx --yes @tauri-apps/cli@latest icon /tmp/app-icon.png
+          npx tauri icon /tmp/app-icon.png
 
       - name: Build Android APK
-        run: npx --yes @tauri-apps/cli@latest android build --apk --debug --target aarch64
+        run: npx tauri android build --apk --debug --target aarch64
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
