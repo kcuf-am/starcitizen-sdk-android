@@ -16,8 +16,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install protoc
-        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - name: Install protoc and python3-pil
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler python3-pil
 
       - name: Setup Java (JDK 17)
         uses: actions/setup-java@v4
@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Configure Preinstalled Android SDK & Licenses (No sdkmanager)
+      - name: Configure Preinstalled Android SDK & Licenses
         working-directory: .
         run: |
           SDK_DIR="/usr/local/lib/android/sdk"
@@ -63,7 +63,7 @@ jobs:
 
       - name: Generate Tauri & Android icons from icon.ico
         run: |
-          convert "../../assets/telemetry-viewer/icon.ico[0]" -resize 512x512 PNG32:/tmp/app-icon.png
+          python3 -c 'from PIL import Image; Image.open("../../assets/telemetry-viewer/icon.ico").convert("RGBA").resize((512, 512)).save("/tmp/app-icon.png", "PNG")'
           npx --yes @tauri-apps/cli@latest icon /tmp/app-icon.png
 
       - name: Build Android APK
