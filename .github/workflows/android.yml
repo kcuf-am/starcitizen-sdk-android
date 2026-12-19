@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master]
+    tags: ["v*"]
+
+permissions:
+  contents: write
 
 jobs:
   build-android:
@@ -123,3 +127,10 @@ jobs:
         with:
           name: telemetry-viewer-android-apk
           path: tools/telemetry-viewer/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: tools/telemetry-viewer/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          generate_release_notes: true
