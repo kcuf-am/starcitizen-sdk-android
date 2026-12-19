@@ -102,7 +102,26 @@ export function initTopbar(container: HTMLElement): void {
   cluster.appendChild(passphraseBtn);
   cluster.appendChild(errorMsg);
   cluster.appendChild(popover);
+import { checkForUpdates } from "./updater";
 
+// Inside your header render / mount function, alongside PASSPHRASE and EDIT:
+const updateBtn = document.createElement("button");
+updateBtn.type = "button";
+updateBtn.className = "header-btn"; // match your existing header button class if different
+updateBtn.textContent = "UPDATE";
+updateBtn.addEventListener("click", async () => {
+  updateBtn.disabled = true;
+  try {
+    await checkForUpdates((msg) => {
+      // Replace with your existing status/toast helper if you have one
+      console.log("[updater]", msg);
+    });
+  } finally {
+    updateBtn.disabled = false;
+  }
+});
+
+rightControls.appendChild(updateBtn);
   // Right-aligned slot for tab-specific actions (e.g. the dashboard Edit button).
   const actions = document.createElement("div");
   actions.className = "topbar-actions";
