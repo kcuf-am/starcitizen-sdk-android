@@ -71,7 +71,6 @@ jobs:
           im.save("/tmp/app-icon.png", "PNG")
           EOF
           npx --yes @tauri-apps/cli@latest icon /tmp/app-icon.png- name: Build Android APK
-        run: npx --yes @tauri-apps/cli@latest android build --apk --target aarch64
 
       - name: Build Android APK
         run: npx tauri android build --apk --target aarch64
