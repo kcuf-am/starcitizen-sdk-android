@@ -6,6 +6,7 @@ import { telemetryStore } from "./stores/telemetry";
 import type { ConnectionStatus } from "./stores/telemetry";
 import { LS_KEY, DEFAULT_ADDRESS } from "./constants";
 import { checkPassphrase, createPassphraseField, loadPassphrase, savePassphrase } from "./passphrase";
+import { checkForUpdates } from "./updater";
 
 export function initTopbar(container: HTMLElement): void {
   // App title
@@ -46,6 +47,11 @@ export function initTopbar(container: HTMLElement): void {
   passphraseBtn.className = "conn-btn connect";
   passphraseBtn.textContent = "Passphrase";
   passphraseBtn.setAttribute("aria-expanded", "false");
+
+  const updateBtn = document.createElement("button");
+  updateBtn.type = "button";
+  updateBtn.className = "conn-btn connect";
+  updateBtn.textContent = "Update";
 
   const popover = document.createElement("div");
   popover.className = "passphrase-popover";
@@ -95,33 +101,27 @@ export function initTopbar(container: HTMLElement): void {
     if (e.key === "Escape") setPopoverOpen(false);
   });
 
+  updateBtn.addEventListener("click", async () => {
+    updateBtn.disabled = true;
+    errorMsg.textContent = "";
+    try {
+      await checkForUpdates((msg) => {
+        errorMsg.textContent = msg;
+      });
+    } finally {
+      updateBtn.disabled = false;
+    }
+  });
+
   cluster.appendChild(indicator);
   cluster.appendChild(label);
   cluster.appendChild(addressInput);
   cluster.appendChild(actionBtn);
   cluster.appendChild(passphraseBtn);
+  cluster.appendChild(updateBtn);
   cluster.appendChild(errorMsg);
   cluster.appendChild(popover);
-import { checkForUpdates } from "./updater";
 
-// Inside your header render / mount function, alongside PASSPHRASE and EDIT:
-const updateBtn = document.createElement("button");
-updateBtn.type = "button";
-updateBtn.className = "header-btn"; // match your existing header button class if different
-updateBtn.textContent = "UPDATE";
-updateBtn.addEventListener("click", async () => {
-  updateBtn.disabled = true;
-  try {
-    await checkForUpdates((msg) => {
-      // Replace with your existing status/toast helper if you have one
-      console.log("[updater]", msg);
-    });
-  } finally {
-    updateBtn.disabled = false;
-  }
-});
-
-rightControls.appendChild(updateBtn);
   // Right-aligned slot for tab-specific actions (e.g. the dashboard Edit button).
   const actions = document.createElement("div");
   actions.className = "topbar-actions";
