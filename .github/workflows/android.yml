@@ -61,7 +61,16 @@ jobs:
             sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST"
           fi
           
-      - name: Build Android APK
+      - name: Generate Tauri & Android icons from icon.ico
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - << 'EOF'
+          from PIL import Image
+          im = Image.open("../../assets/telemetry-viewer/icon.ico").convert("RGBA")
+          im = im.resize((512, 512), Image.LANCZOS)
+          im.save("/tmp/app-icon.png", "PNG")
+          EOF
+          npx --yes @tauri-apps/cli@latest icon /tmp/app-icon.png- name: Build Android APK
         run: npx --yes @tauri-apps/cli@latest android build --apk --target aarch64
 
       - name: Build Android APK
