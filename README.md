@@ -1,3 +1,7 @@
+THIS IS AN UNOFFICIAL FORK OF THE STAR CITIZEN SDK [https://github.com/cig-oss/starcitizen-sdk]. 
+
+IT IS ENTIRELY BUILT WITH GEMINI 4 CARBON AND IS INTENDED TO GET THE TELEMETRY WORKING ON TABLETS/PHONES.
+
 # Star Citizen SDK
 
 The Star Citizen SDK contains tools and schemas to build applications
