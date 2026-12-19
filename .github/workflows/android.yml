@@ -54,8 +54,11 @@ jobs:
       - name: Initialize Android project
         run: |
           if [ ! -d "src-tauri/gen/android" ]; then
-            npx tauri android init --ci
+            npx --yes @tauri-apps/cli@latest android init --ci
           fi
+
+      - name: Build Android APK
+        run: npx --yes @tauri-apps/cli@latest android build --apk --target aarch64
 
       - name: Build Android APK
         run: npx tauri android build --apk --target aarch64
