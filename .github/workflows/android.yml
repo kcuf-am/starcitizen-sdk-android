@@ -60,9 +60,28 @@ jobs:
             npx tauri android init --ci
           fi
           MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+          GRADLE_APP="src-tauri/gen/android/app/build.gradle.kts"
+
+          # Ensure INTERNET and ACCESS_NETWORK_STATE permissions exist
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's|<application |<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <application |' "$MANIFEST"
+          fi
+
+          # Force cleartext traffic enabled in Manifest and Gradle placeholders
+          sed -i 's/android:usesCleartextTraffic="\${usesCleartextTraffic}"/android:usesCleartextTraffic="true"/g' "$MANIFEST"
           if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
             sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST"
           fi
+          sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$GRADLE_APP" || true
+
+          # Force targetSdk = 35 so Android grants implicit LAN access without a runtime popup
+          sed -i 's/targetSdk = [0-9]\+/targetSdk = 35/g' "$GRADLE_APP"
+          sed -i 's/targetSdkVersion([0-9]\+)/targetSdkVersion(35)/g' "$GRADLE_APP"
+
+          echo "=== Verified AndroidManifest.xml ==="
+          cat "$MANIFEST"
+          echo "=== Verified app/build.gradle.kts ==="
+          cat "$GRADLE_APP"
 
       - name: Generate Tauri & Android icons from icon.ico
         run: |
