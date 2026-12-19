@@ -3,7 +3,7 @@ name: Build Android Telemetry Viewer
 on:
   workflow_dispatch:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
 
 jobs:
   build-android:
@@ -30,13 +30,13 @@ jobs:
         run: |
           SDK_DIR="/usr/local/lib/android/sdk"
           NDK_DIR=$(ls -d "$SDK_DIR/ndk/"* | sort -V | tail -n 1)
-          echo "ANDROID_HOME=$SDK_DIR" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> $GITHUB_ENV
-          echo "NDK_HOME=$NDK_DIR" >> $GITHUB_ENV
-          echo "ANDROID_NDK_HOME=$NDK_DIR" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           sudo mkdir -p "$SDK_DIR/licenses"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" | sudo tee "$SDK_DIR/licenses/android-sdk-license" > /dev/null
-          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" | sudo tee "$SDK_DIR/licenses/android-sdk-preview-license" > /dev/null
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee" | sudo tee "$SDK_DIR/licenses/android-sdk-license" >/dev/null
+          printf "\n84831b9409646a918e30573bab4c9c91346d8abd" | sudo tee "$SDK_DIR/licenses/android-sdk-preview-license" >/dev/null
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -60,47 +60,54 @@ jobs:
             npx tauri android init --ci
           fi
 
-          MANIFEST="src-tauri/gen/android/app/src/main/AndroidManifest.xml"
-          GRADLE_APP="src-tauri/gen/android/app/build.gradle.kts"
+          python3 - << 'PY'
+          from pathlib import Path
+          import re
 
-          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
-            sed -i 's|<application |<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <application |' "$MANIFEST"
-          fi
+          manifest = Path("src-tauri/gen/android/app/src/main/AndroidManifest.xml")
+          text = manifest.read_text(encoding="utf-8")
+          perms = (
+              '    <uses-permission android:name="android.permission.INTERNET" />\n'
+              '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n'
+          )
+          if "android.permission.INTERNET" not in text:
+              text = text.replace("<application", perms + "    <application", 1)
+          text = text.replace('android:usesCleartextTraffic="${usesCleartextTraffic}"', 'android:usesCleartextTraffic="true"')
+          if "usesCleartextTraffic" not in text:
+              text = re.sub(r"<application\s+", '<application android:usesCleartextTraffic="true" ', text, count=1)
+          manifest.write_text(text, encoding="utf-8")
 
-          sed -i 's/android:usesCleartextTraffic="\${usesCleartextTraffic}"/android:usesCleartextTraffic="true"/g' "$MANIFEST"
-          if ! grep -q "usesCleartextTraffic" "$MANIFEST"; then
-            sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$MANIFEST"
-          fi
-          sed -i 's/manifestPlaceholders\["usesCleartextTraffic"\] = "false"/manifestPlaceholders["usesCleartextTraffic"] = "true"/g' "$GRADLE_APP" || true
-
-          sed -i 's/targetSdk = [0-9]\+/targetSdk = 35/g' "$GRADLE_APP"
-          sed -i 's/targetSdkVersion([0-9]\+)/targetSdkVersion(35)/g' "$GRADLE_APP"
+          gradle_app = Path("src-tauri/gen/android/app/build.gradle.kts")
+          gtext = gradle_app.read_text(encoding="utf-8")
+          gtext = gtext.replace('manifestPlaceholders["usesCleartextTraffic"] = "false"', 'manifestPlaceholders["usesCleartextTraffic"] = "true"')
+          gtext = re.sub(r"targetSdk\s*=\s*\d+", "targetSdk = 35", gtext)
+          gtext = re.sub(r"targetSdkVersion\(\d+\)", "targetSdkVersion(35)", gtext)
+          gradle_app.write_text(gtext, encoding="utf-8")
+          PY
 
           MAIN_KT=$(find src-tauri/gen/android/app/src/main -name "MainActivity.kt" | head -n 1)
           if [ -n "$MAIN_KT" ] && ! grep -q "WindowInsetsCompat" "$MAIN_KT"; then
             PKG_LINE=$(grep -m1 '^package ' "$MAIN_KT" || true)
             cat << EOF > "$MAIN_KT"
-${PKG_LINE:-package com.cig.telemetryviewer}
+          ${PKG_LINE:-package com.cig.telemetryviewer}
 
-import android.os.Bundle
-import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+          import android.os.Bundle
+          import androidx.core.view.ViewCompat
+          import androidx.core.view.WindowInsetsCompat
+          import androidx.core.view.updatePadding
 
-class MainActivity : TauriActivity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    enableEdgeToEdge()
-    super.onCreate(savedInstanceState)
-    val root = findViewById<android.view.View>(android.R.id.content)
-    ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-      v.updatePadding(top = bars.top, bottom = bars.bottom)
-      insets
-    }
-  }
-}
-EOF
+          class MainActivity : TauriActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val root = findViewById<android.view.View>(android.R.id.content)
+              ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+                v.updatePadding(top = bars.top, bottom = bars.bottom)
+                insets
+              }
+            }
+          }
+          EOF
           fi
 
       - name: Generate Tauri & Android icons from icon.ico
